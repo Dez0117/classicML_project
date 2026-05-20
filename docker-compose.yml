@@ -1,0 +1,39 @@
+services:
+  inference:
+    build:
+      context: .
+      dockerfile: src/inference/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "${INFERENCE_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./model_registry:/app/model_registry
+      - ./.env:/app/.env:ro
+
+  train:
+    build:
+      context: .
+      dockerfile: src/train/Dockerfile
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./model_registry:/app/model_registry
+      - ./.env:/app/.env:ro
+
+  streamlit-ui:
+    build:
+      context: .
+      dockerfile: src/ui/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    depends_on:
+      - inference
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+

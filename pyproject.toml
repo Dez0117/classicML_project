@@ -1,0 +1,44 @@
+[project]
+name = "classicml-project"
+version = "0.1.0"
+description = "Production-like local Classic ML project with FastAPI inference, training pipeline, Streamlit UI, and internal model registry."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "catboost>=1.2.8",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "joblib>=1.4.0",
+    "lightgbm>=4.6.0",
+    "numpy>=2.2.0",
+    "pandas>=2.2.0",
+    "pydantic-settings>=2.8.0",
+    "requests>=2.32.0",
+    "scikit-learn>=1.7.0",
+    "streamlit>=1.45.0",
+    "uvicorn[standard]>=0.34.0",
+    "xgboost>=3.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+classicml-train = "src.train.train:main"
+classicml-evaluate = "src.train.evaluate:main"
+classicml-inference = "src.inference.app:run"
+classicml-ui = "src.ui.app:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+

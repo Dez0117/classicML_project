@@ -1,0 +1,16 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.mypy_cache
+.idea
+.vscode
+*.pyc
+*.pyo
+*.pyd
+.env
+data/raw/uploads
+data/processed/*
+model_registry/models/*
+model_registry/metadata/*
+
