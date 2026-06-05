@@ -43,6 +43,7 @@ class PredictionService:
             raise ModelNotAvailableError("No model loaded in inference service")
 
         logger.info("Running prediction model_version=%s row_count=%s", self.loaded_model.version, len(rows))
+        self._validate_rows(rows, self.loaded_model.bundle.feature_columns)
         frame = normalize_frame(pd.DataFrame(rows))
         features = ensure_expected_columns(frame, self.loaded_model.bundle.feature_columns)
 
@@ -51,7 +52,11 @@ class PredictionService:
             probabilities = None
             if hasattr(self.loaded_model.bundle.pipeline, "predict_proba"):
                 raw_probabilities = self.loaded_model.bundle.pipeline.predict_proba(features)
-                probabilities = [float(value) for value in raw_probabilities[:, 1]]
+                class_probabilities = {
+                    class_label: raw_probabilities[:, index]
+                    for index, class_label in enumerate(self.loaded_model.bundle.pipeline.classes_)
+                }
+                probabilities = [float(class_probabilities[prediction][index]) for index, prediction in enumerate(predictions)]
             return predictions, probabilities
         except ValueError:
             logger.exception("Preprocessing failed during prediction")
@@ -60,3 +65,20 @@ class PredictionService:
             logger.exception("Prediction failed unexpectedly")
             raise RuntimeError("Prediction failed") from exc
 
+    def _validate_rows(self, rows: list[dict[str, Any]], expected_columns: list[str]) -> None:
+        normalized_expected_columns = [str(column).strip() for column in expected_columns]
+        expected_set = set(normalized_expected_columns)
+
+        for index, row in enumerate(rows, start=1):
+            normalized_row = {str(key).strip(): value for key, value in row.items()}
+            if len(normalized_row) != len(row):
+                raise ValueError(f"Row {index} contains duplicated feature names after normalization")
+
+            row_columns = set(normalized_row)
+            missing = [column for column in normalized_expected_columns if column not in row_columns]
+            unexpected = sorted(column for column in row_columns if column not in expected_set)
+
+            if missing:
+                raise ValueError(f"Row {index} is missing required feature columns: {missing}")
+            if unexpected:
+                raise ValueError(f"Row {index} contains unexpected feature columns: {unexpected}")

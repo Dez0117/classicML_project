@@ -169,14 +169,16 @@ def persist_training_bundle(bundle: TrainingBundle, threshold: float) -> tuple[T
     )
     bundle.model_version = candidate_metadata.model_version
 
-    metric_value = bundle.metrics.get("validation_roc_auc", 0.0)
+    validation_metric_value = bundle.metrics.get("validation_roc_auc", 0.0)
+    test_metric_value = bundle.metrics.get("test_roc_auc", 0.0)
     logger.info(
-        "Validating model version=%s metric=validation_roc_auc value=%s threshold=%s",
+        "Validating model version=%s validation_roc_auc=%s test_roc_auc=%s threshold=%s",
         candidate_metadata.model_version,
-        metric_value,
+        validation_metric_value,
+        test_metric_value,
         threshold,
     )
-    if metric_value < threshold:
+    if validation_metric_value < threshold or test_metric_value < threshold:
         registry.set_status(candidate_metadata.model_version, ModelStatus.REJECTED)
         return bundle, ModelStatus.REJECTED.value
 

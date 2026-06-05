@@ -396,6 +396,11 @@ def get_registry_versions() -> list[ModelMetadata]:
     return registry.list_versions()
 
 
+def get_latest_production_model() -> ModelMetadata | None:
+    registry = ModelRegistry()
+    return registry.get_latest_production_model()
+
+
 def render_registry_snapshot(versions: list[ModelMetadata]) -> None:
     if not versions:
         st.info("В регистре пока нет моделей.")
@@ -420,8 +425,7 @@ def render_registry_snapshot(versions: list[ModelMetadata]) -> None:
     st.markdown("</div>", unsafe_allow_html=True)
 
 
-def render_overview(context: DatasetContext, versions: list[ModelMetadata]) -> None:
-    latest = versions[-1] if versions else None
+def render_overview(context: DatasetContext, production_model: ModelMetadata | None) -> None:
     health_status = "unknown"
     try:
         health = fetch_health()
@@ -429,8 +433,8 @@ def render_overview(context: DatasetContext, versions: list[ModelMetadata]) -> N
     except requests.RequestException as exc:
         logger.warning("Health fetch failed for overview detail=%s", exc)
 
-    metrics = latest.metrics if latest else {}
-    validation_auc = metrics.get("validation_roc_auc", 0.0) if latest else 0.0
+    metrics = production_model.metrics if production_model else {}
+    validation_auc = metrics.get("validation_roc_auc", 0.0) if production_model else 0.0
     high_risk_share = (
         float((context.frame[context.target_column] == 0).mean()) if context.target_column in context.frame.columns else 0.0
     )
@@ -441,7 +445,7 @@ def render_overview(context: DatasetContext, versions: list[ModelMetadata]) -> N
     with row1[1]:
         metric_card("Число признаков", str(max(len(context.frame.columns) - 1, 0)), "Колонки, которые идут в модель")
     with row1[2]:
-        metric_card("Validation ROC AUC", f"{validation_auc:.3f}", latest.model_version if latest else "Модели пока нет")
+        metric_card("Validation ROC AUC", f"{validation_auc:.3f}", production_model.model_version if production_model else "Модели пока нет")
     with row1[3]:
         metric_card("Статус сервиса", health_status, "После загрузки модели ожидается ok")
 
@@ -543,7 +547,7 @@ def render_prediction_banner(prediction: Any, probability: float | None) -> None
         f"""
         <div class="risk-banner {css_class}">
             <div class="banner-title">Результат: {label}</div>
-            <div class="banner-copy">Вероятность положительного класса: {probability_text}</div>
+            <div class="banner-copy">Probability of displayed class: {probability_text}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -585,8 +589,8 @@ def main() -> None:
     inject_styles()
 
     versions = get_registry_versions()
-    latest_model = versions[-1] if versions else None
-    render_hero(latest_model)
+    production_model = get_latest_production_model()
+    render_hero(production_model)
 
     sidebar = st.sidebar
     sidebar.title("Сессия")
@@ -596,14 +600,14 @@ def main() -> None:
     sidebar.write(f"Метаданные: `{settings.model_metadata_dir}`")
 
     context = load_dataset_context()
-    render_overview(context, versions)
+    render_overview(context, production_model)
 
     overview_tab, dataset_tab, training_tab, inference_tab, prediction_tab = st.tabs(
         ["Обзор", "Данные", "Обучение", "Сервис", "Предсказание"]
     )
 
     with overview_tab:
-        render_overview(context, versions)
+        render_overview(context, production_model)
     with dataset_tab:
         render_dataset_tab(context)
     with training_tab:
